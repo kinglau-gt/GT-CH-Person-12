@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>歷史人物挑戰賽 - 25關計時獎勵版</title>
+    <style>
+        :root { --primary: #3498db; --success: #2ecc71; --error: #e74c3c; --gold: #f1c40f; --dark: #2c3e50; --orange: #e67e22; }
+        body { font-family: 'Microsoft JhengHei', sans-serif; background-color: #f0f3f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        #game-container { background: white; padding: 2rem; border-radius: 30px; box-shadow: 0 20px 50px rgba(0,0,0,0.15); width: 95%; max-width: 800px; text-align: center; }
+        
+        /* King Sir Q版頭像 */
+        .king-sir-avatar { width: 100px; height: 100px; background: #ffeaa7; border-radius: 50%; margin: 0 auto 15px; position: relative; border: 4px solid #fab1a0; }
+        .crown { position: absolute; top: -30px; left: 50%; transform: translateX(-50%); font-size: 45px; animation: float 2s infinite alternate; }
+        .glasses { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); width: 60px; height: 20px; border-bottom: 3px solid #2d3436; }
+        .smile { position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%); width: 30px; height: 15px; border-bottom: 3px solid #2d3436; border-radius: 50%; }
+        @keyframes float { from { transform: translateX(-50%) translateY(0); } to { transform: translateX(-50%) translateY(-10px); } }
+
+        /* 狀態列與即時分數 */
+        .stats-bar { display: flex; justify-content: space-between; margin-bottom: 1rem; background: #f8f9fa; padding: 12px; border-radius: 15px; font-weight: bold; font-size: 0.95rem; border: 1px solid #eee; }
+        .total-score-display { color: var(--orange); font-size: 1.1rem; border-left: 2px solid #ddd; padding-left: 10px; }
+        
+        .timer-box { font-size: 1.2rem; font-weight: bold; color: var(--orange); margin: 10px 0; background: #fff5e6; display: inline-block; padding: 5px 20px; border-radius: 20px; }
+        
+        #character-display { font-size: 3.5rem; font-weight: 900; color: var(--dark); margin: 0.5rem 0; min-height: 5rem; }
+        .options-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        @media (max-width: 600px) { .options-grid { grid-template-columns: repeat(2, 1fr); } }
+        
+        button { padding: 12px 5px; font-size: 1rem; border: 2px solid #dfe6e9; border-radius: 12px; background: white; cursor: pointer; transition: 0.2s; font-weight: bold; }
+        button:hover:not(:disabled) { border-color: var(--primary); background: #f0f7ff; transform: translateY(-2px); }
+        button.correct { background: var(--success) !important; color: white; border-color: #27ae60; }
+        button.wrong { background: var(--error) !important; color: white; border-color: #c0392b; }
+        
+        .hidden { display: none; }
+        .btn-main { background: var(--primary); color: white; border: none; padding: 18px; font-size: 1.2rem; border-radius: 50px; cursor: pointer; width: 100%; margin-top: 20px; font-weight: bold; transition: 0.3s; }
+        .btn-main:hover { filter: brightness(1.1); transform: scale(1.02); }
+        
+        .stars-row { margin: 20px 0; display: flex; justify-content: center; gap: 10px; }
+        .big-star { font-size: 3.5rem; color: var(--gold); animation: starPop 0.8s infinite alternate; text-shadow: 0 0 15px rgba(241, 196, 15, 0.5); }
+        @keyframes starPop { from { transform: scale(0.9); } to { transform: scale(1.2); } }
+        .score-box { background: #fff9e6; padding: 20px; border-radius: 20px; border: 2px dashed #f1c40f; margin: 20px 0; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="start-screen">
+        <div class="king-sir-avatar"><div class="crown">👑</div><div class="glasses"></div><div class="smile"></div></div>
+        <h1>歷史人物配對：25關馬拉松</h1>
+        <p>包含古代至現代歷史人物<br>每關 20 題，答對 15 題可晉級至下一關。<br>速度愈快，King Sir 給的獎勵分數愈高！</p>
+        <div style="font-size: 0.95rem; color: #444; margin: 10px 0; text-align: left; display: inline-block;">
+            🚀 45秒內完成：+20分<br>
+            ⏱️ 55秒內完成：+10分<br>
+            🐢 70秒內完成：+5分
+        </div>
+        <button class="btn-main" onclick="startGame()">開始挑戰</button>
+    </div>
+
+    <div id="game-screen" class="hidden">
+        <div class="stats-bar">
+            <div>第 <span id="lvl">1</span>/25 關</div>
+            <div class="total-score-display">累積總分: <span id="total-pts-live">0</span></div>
+        </div>
+        <p>請問此人物主要活躍於哪個朝代/時期？</p>
+        <div class="timer-box">⏳ 耗時: <span id="timer">0</span>s</div>
+        <div id="character-display">載入中...</div>
+        <div class="options-grid" id="options-container"></div>
+        <div id="feedback" style="margin-top:15px; font-weight:bold; height:1.2rem;"></div>
+        <p style="color: #999; font-size: 0.8rem; margin-top:10px;">本關進度: <span id="prog">1</span>/20 (已答對: <span id="current-correct">0</span>)</p>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <h2 id="result-title"></h2>
+        <div id="bonus-info" style="color: var(--orange); font-weight: bold; font-size: 1.2rem; margin: 10px 0;"></div>
+        <p id="result-desc"></p>
+        <button id="next-btn" class="btn-main" onclick="startLevel()" style="background:var(--success);">進入下一關</button>
+        <button onclick="location.reload()" style="background:none; border:none; color:#999; margin-top:15px; cursor:pointer;">放棄挑戰</button>
+    </div>
+
+    <div id="win-screen" class="hidden">
+        <div class="king-sir-avatar" style="width:120px; height:120px; border-color:var(--gold);">
+            <div class="crown" style="font-size:55px; top:-40px;">👑</div>
+            <div class="glasses" style="top:50px;"></div><div class="smile" style="bottom:20px; width:40px;"></div>
+        </div>
+        <h1 style="color: var(--orange);">🎉 完美通關！</h1>
+        <div class="stars-row">
+            <span class="big-star">⭐</span><span class="big-star">⭐</span><span class="big-star">⭐</span><span class="big-star">⭐</span><span class="big-star">⭐</span>
+        </div>
+        <div class="score-box">
+            <h3>📊 最終戰績統計</h3>
+            <p>答題基礎總分：<span id="final-base">0</span></p>
+            <p>速度獎勵總計：<span id="final-bonus">0</span></p>
+            <hr>
+            <p style="font-size: 1.8rem; font-weight: bold; color: var(--dark);">總得分：<span id="final-total">0</span></p>
+        </div>
+        <button class="btn-main" onclick="location.reload()" style="background: var(--orange);">重新開始長征</button>
+    </div>
+</div>
+
+<script>
+const rawData = {
+    "西周": ["召公奭", "伯夷", "伯禽", "呂伋", "叔齊", "周公", "武庚", "姜尚", "紂王", "姬發", "康叔", "管叔", "蔡叔", "霍叔", "微子啟"],
+    "春秋戰國": ["三桓", "子西", "子貢", "子產", "子路", "公山弗擾", "孔子", "冉有", "司馬桓魋", "平原君", "白起", "老子", "吳王夫差", "越王勾踐", "吳起", "呂不韋", "宋襄公", "李悝", "宜臼", "孟嘗君", "季孫氏", "季桓子", "屈原", "信陵君", "春申君", "孟子", "范蠡", "孫臏", "晉文公", "晏嬰", "鳥氏倮", "秦孝公", "秦穆公", "荊軻", "商鞅", "張儀", "猗頓", "陽虎", "廉頗", "楊朱", "楚昭王", "楚莊王", "寡婦清", "管仲", "齊桓公", "齊景公", "墨子", "衛靈公", "鄭莊公", "魯仲連", "魯定公", "魯昭公", "韓非子", "嫪毐", "顏回", "藺相如", "蘇秦"],
+    "秦漢": ["公孫弘", "丁氏", "孔安國", "郭解", "王政君", "王根", "王音", "王商", "王莽", "王臧", "王鳳", "王翦", "主父偃", "司馬談", "司馬遷", "田蚡", "何進", "吳廣", "呂氏", "扶蘇", "李陵", "李斯", "李廣利", "李膺", "杜周", "汲黯", "叔孫通", "呼韓邪單于", "侯生", "胡亥", "侯覽", "師丹", "桑弘羊", "班固", "袁紹", "屠睢", "張角", "張防", "張湯", "張蒼", "張騫", "張讓", "曹操", "梁冀", "淮南王劉安", "淳于越", "陳蕃", "陳勝", "單超", "程邈", "項羽", "傅氏", "董仲舒", "董卓", "董賢", "鄒陽", "蒙恬", "趙忠", "趙高", "趙禹", "趙佗", "劉秀", "劉邦", "劉焉", "衛太子", "衛青", "鄧遵", "鄧騭", "鄭眾", "嬴政", "盧生", "霍去病", "霍光", "孺子嬰", "竇固", "竇武", "竇憲"],
+    "魏晉南北朝": ["刁協", "什翼犍", "仇騰", "元宏", "元恂", "元澄", "王延之", "王羲之", "王獻之", "王猛", "王敦", "王肅", "王源", "王僧達", "王導", "司馬炎", "司馬道子", "司馬睿", "石勒", "宇文泰", "江統", "李安世", "李沖", "周玘", "拓跋珪", "河間王琛", "侯景", "苻堅", "孫恩", "席寶", "桓玄", "桓溫", "高閭", "高歡", "崔玄伯", "崔浩", "庾亮", "郭欽", "陳群", "陳霸先", "陸叡", "曹丕", "馮太后", "路瓊之", "爾朱榮", "裴嶷", "劉淵", "劉裕", "劉隗", "鄧淵", "魯昌", "盧循", "穆泰", "蕭衍", "蕭道成", "謝玄", "謝安", "蘇綽"],
+    "隋唐": ["仇士良", "太平公主", "文成公主", "孔穎達", "牛弘", "牛僧孺", "王仙芝", "王叔文", "王珪", "史思明", "史朝義", "田承嗣", "宇文忻", "宇文愷", "宇文融", "安祿山", "安慶緒", "朱溫", "宋璟", "李元吉", "李世民", "李光弼", "李吉甫", "李亨", "李克用", "李宗閔", "李承乾", "李林甫", "李治", "李建成", "李泰", "李訓", "李隆基", "李靖", "李輔國", "李德裕", "李懷仙", "李懷光", "李寶臣", "杜如晦", "杜黃裳", "房玄齡", "武則天", "長孫平", "長孫晟", "長孫無忌", "姚崇", "柳彧", "韋后", "韋堅", "哥舒翰", "高士廉", "高熲", "崔胤", "張九齡", "張巡", "張說", "許遠", "郭子儀", "郭虔瓘", "魚朝恩", "黃子澄", "黃巢", "楊炎", "楊勇", "楊素", "楊國忠", "楊堅", "楊爽", "楊貴妃", "楊廣", "董秀", "裴耀卿", "褚無量", "劉昉", "劉晏", "鄭注", "獨孤氏", "薜訥", "韓休", "韓滉", "顏師古", "魏徵", "龐勛"],
+    "宋元": ["文彥博", "王安石", "王韶", "王審琦", "司馬光", "石守信", "呂惠卿", "范仲淹", "范鎮", "高懷德", "陸佃", "曾布", "趙光義", "趙匡胤", "趙普", "劉摯", "蔡卞", "鄧綰", "鄭俠", "韓琦", "蘇軾"],
+    "明朝": ["方孝孺", "朱允炆", "朱元璋", "朱亮祖", "朱棣", "朱標", "李自成", "李善長", "紀綱", "胡惟庸", "徐一夔", "馬靖", "張居正", "張獻忠", "郭桓", "陳瑛", "馮保", "寧王宸濠", "齊泰", "劉基", "鄭和", "藍玉", "魏忠賢"],
+    "清初": ["大小和卓", "多爾袞", "年羹堯", "吳三桂", "呂留良", "尚之信", "明珠", "查嗣庭", "洪承疇", "胡中藻", "徐述夔", "徐駿", "五世班禪", "索尼", "索額圖", "耿精忠", "莊廷鑨", "曾靜", "鄂爾泰", "隆科多", "遏必隆", "五世達賴", "趙翼", "鄭成功", "噶爾丹", "戴名世", "蘇克薩哈", "鰲拜"],
+    "晚清": ["丁汝昌", "卜力", "三多", "文祥", "阿古柏", "巴夏禮", "尼古拉二世", "左宗棠", "左寶貴", "瓦德西", "伊藤博文", "伍廷芳", "西摩爾", "何啟", "何福堂", "克林德", "杉山彬", "李秉衡", "李提摩太", "李鴻章", "林旭", "林則徐", "林維喜", "林樂知", "花沙納", "阿美士德", "奕山", "奕訢", "盛宣懷", "律勞卑", "秋瑾", "嚴復","胡禮垣", "倭仁", "孫中山", "孫武(共進會)", "容閎", "林覺民", "拿破崙三世", "桂良", "海約翰", "翁同龢", "耆英", "馬戛爾尼", "馬賴", "康有為", "康廣仁", "張之洞", "梁啟超", "許乃濟", "郭嵩燾", "陳天華", "陳少白", "明治天皇", "曾紀澤", "曾國藩", "琦善", "雅麗氏", "黃興", "黃爵滋", "胡漢民", "慈禧太后", "楊深秀", "楊銳", "毓賢", "溥儀(宣統)", "義律", "懿律", "葉名琛", "葉志超", "董福祥", "詹天佑", "剛毅", "鄒容", "馮桂芬", "僧格林沁", "榮祿", "端王載漪", "趙三多", "劉光第", "劉坤一", "鄧世昌", "璞鼎查", "盧坤", "譚嗣同","魏源"],
+    "北洋政府": ["八世哲布尊丹巴", "九世班禪", "十三世達賴", "尹昌衡", "古德諾", "吳佩孚", "宋教仁", "李大釗", "李烈鈞", "段祺瑞", "胡適", "唐繼堯", "孫傳芳", "徐樹錚", "袁世凱", "馬林", "區德", "張作霖", "張勳", "陳宦", "湯薌銘", "曹汝霖", "曹錕", "章宗祥", "陳炯明", "陳獨秀", "陸宗輿", "陸榮廷", "麥克馬洪", "越飛", "蔡元培", "馮玉祥", "馮國璋", "楊度", "葉挺", "蔡鍔", "魯迅", "黎元洪", "盧永祥", "閻錫山", "溥儀(張勳復辟)", "趙秉鈞", "鮑羅廷"],
+    "南京國民政府": ["川島芳子", "史迪威", "王世傑", "王明", "田中義一", "白崇熹", "何應欽", "宋子文", "宋美齡", "李宗仁", "李德", "汪精衛", "邱吉爾", "胡宗南",  "杜聿明", "傅作義", "唐生智", "殷汝耕", "杜魯門", "馬歇爾", "張治中", "張學良", "張群", "梅津美治郎", "陳立夫", "陳果夫", "劉伯承", "博古", "楊虎成", "裕仁天皇", "幣原喜重郎", "赫爾利", "蔣介石", "聶榮臻","溥儀(滿洲國)","羅斯福"],
+    "中華人民共和國": ["毛澤東", "戈爾巴喬夫", "王洪文", "史太林", "尼克遜", "田中角榮", "列根", "朱德", "江青", "江澤民", "老舍", "何厚鏵", "吳晗", "李先念", "李登輝", "汪道涵", "貝理雅", "周恩來", "林立果", "林彪", "姚文元", "胡耀邦", "基辛格", "康生", "張子善", "張春橋", "章伯鈞", "羅隆基", "陳伯達", "陳雲", "陸定一", "彭真", "彭德懷", "華國鋒", "辜振甫", "楊尚昆", "葉利欽", "葉劍英", "董建華", "赫魯曉夫", "趙紫陽", "劉少奇", "劉青山", "羅瑞卿", "鄧小平", "戴卓爾夫人", "布里茲尼夫", "聶元梓", "魏京生"]
+};
+
+let gamePool = [];
+const dynasties = Object.keys(rawData);
+for (let d in rawData) { rawData[d].forEach(name => gamePool.push({ name, dynasty: d })); }
+
+let currentLevel = 0;
+let currentCorrect = 0;
+let currentIndex = 0;
+let levelPool = [];
+let totalAnsweredCount = 0;
+
+let timerInterval;
+let secondsElapsed = 0;
+let totalBasePoints = 0;
+let totalBonusPoints = 0;
+
+function shuffle(array) { array.sort(() => Math.random() - 0.5); }
+
+function startGame() {
+    totalBasePoints = 0;
+    totalBonusPoints = 0;
+    totalAnsweredCount = 0;
+    currentLevel = 0;
+    shuffle(gamePool);
+    document.getElementById('start-screen').classList.add('hidden');
+    startLevel();
+}
+
+function startLevel() {
+    currentLevel++;
+    currentCorrect = 0;
+    currentIndex = 0;
+    secondsElapsed = 0;
+    
+    if (totalAnsweredCount + 20 > gamePool.length) { shuffle(gamePool); totalAnsweredCount = 0; }
+    levelPool = gamePool.slice(totalAnsweredCount, totalAnsweredCount + 20);
+    
+    document.getElementById('result-screen').classList.add('hidden');
+    document.getElementById('game-screen').classList.remove('hidden');
+    
+    clearInterval(timerInterval);
+    document.getElementById('timer').innerText = 0;
+    timerInterval = setInterval(() => {
+        secondsElapsed++;
+        document.getElementById('timer').innerText = secondsElapsed;
+    }, 1000);
+
+    updateDisplay();
+}
+
+function updateDisplay() {
+    document.getElementById('lvl').innerText = currentLevel;
+    document.getElementById('prog').innerText = currentIndex + 1;
+    document.getElementById('current-correct').innerText = currentCorrect;
+    document.getElementById('total-pts-live').innerText = totalBasePoints + totalBonusPoints;
+    document.getElementById('character-display').innerText = levelPool[currentIndex].name;
+    
+    const container = document.getElementById('options-container');
+    container.innerHTML = '';
+    dynasties.forEach(d => {
+        const btn = document.createElement('button');
+        btn.innerText = d;
+        btn.onclick = () => handleAnswer(d, btn);
+        container.appendChild(btn);
+    });
+    document.getElementById('feedback').innerText = '';
+}
+
+function handleAnswer(choice, btn) {
+    const correct = levelPool[currentIndex].dynasty;
+    const btns = document.querySelectorAll('.options-grid button');
+    btns.forEach(b => b.disabled = true);
+
+    if (choice === correct) {
+        currentCorrect++;
+        totalBasePoints += 10;
+        btn.classList.add('correct');
+        document.getElementById('feedback').innerText = '正確！✨';
+        document.getElementById('feedback').style.color = 'var(--success)';
+    } else {
+        btn.classList.add('wrong');
+        document.getElementById('feedback').innerText = '答案：' + correct;
+        document.getElementById('feedback').style.color = 'var(--error)';
+        btns.forEach(b => { if(b.innerText === correct) b.classList.add('correct'); });
+    }
+
+    document.getElementById('total-pts-live').innerText = totalBasePoints + totalBonusPoints;
+
+    setTimeout(() => {
+        currentIndex++;
+        if (currentIndex < 20) {
+            updateDisplay();
+        } else {
+            clearInterval(timerInterval);
+            totalAnsweredCount += 20;
+            showResults();
+        }
+    }, 800);
+}
+
+function showResults() {
+    const passed = currentCorrect >= 15;
+    let bonus = 0;
+    
+    if (passed) {
+        if (secondsElapsed <= 45) bonus = 20;
+        else if (secondsElapsed <= 55) bonus = 10;
+        else if (secondsElapsed <= 70) bonus = 5;
+        totalBonusPoints += bonus;
+    } else {
+        totalBasePoints -= (currentCorrect * 10);
+    }
+
+    document.getElementById('game-screen').classList.add('hidden');
+
+    if (currentLevel === 25 && passed) {
+        document.getElementById('win-screen').classList.remove('hidden');
+        document.getElementById('final-base').innerText = totalBasePoints;
+        document.getElementById('final-bonus').innerText = totalBonusPoints;
+        document.getElementById('final-total').innerText = totalBasePoints + totalBonusPoints;
+        return;
+    }
+
+    document.getElementById('result-screen').classList.remove('hidden');
+    document.getElementById('result-title').innerText = passed ? `第 ${currentLevel} 關通過！` : '及格分數不足';
+    
+    if (passed) {
+        document.getElementById('bonus-info').innerText = bonus > 0 ? `🚀 挑戰成功！速度獎勵：+${bonus} 分` : '⏳ 挑戰成功！無額外獎勵。';
+        document.getElementById('result-desc').innerText = `本關答對 ${currentCorrect} 題，耗時 ${secondsElapsed} 秒。`;
+        document.getElementById('next-btn').style.display = 'block';
+        document.getElementById('next-btn').innerText = `進入第 ${currentLevel + 1} 關`;
+    } else {
+        document.getElementById('bonus-info').innerText = '';
+        document.getElementById('result-desc').innerText = `本關答對 ${currentCorrect} 題，未達 15 題標準，挑戰結束。`;
+        document.getElementById('next-btn').style.display = 'none';
+    }
+}
+</script>
+</body>
+</html>
